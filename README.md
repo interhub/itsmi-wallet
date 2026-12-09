@@ -1,10 +1,17 @@
 # Wallet
+Backend for a wallet: NestJS + Prisma + GraphQL + PostgreSQL, two application replicas behind nginx. Money is stored as exact decimals, balances are never checked without a row lock, and every mutation is idempotent. Design answers are in [DECISIONS.md](DECISIONS.md). <img src="docs/images/cover.webp" alt="Hand-drawn wallet with coins" width="100%">
 
-Backend for a wallet: NestJS + Prisma + GraphQL + PostgreSQL, two application replicas behind nginx. Money is stored as exact decimals, balances are never checked without a row lock, and every mutation is idempotent. Design answers are in [DECISIONS.md](DECISIONS.md).
+## About the candidate
+<img src="docs/images/stepan.jpg" alt="Stepan Turchenko" width="150"> **Stepan Turchenko.** Applying for a backend role.
+Backend developer (NestJS, PostgreSQL, Kubernetes) at IT Solutions Management International, project Charitable Foundation Milicenta. Six years of commercial development.
+
+- Main stack: TypeScript, Node.js, NestJS and SQL.
+- Payments through several providers, including Stripe and Adapty.
+- English C1, used daily at work.
+- [GitHub](https://github.com/interhub) · [LinkedIn](https://www.linkedin.com/in/stepanturchenko) · [Website](https://personal-info.ru)
 
 ## Run
-
-Requires Docker with Compose v2. The first start builds the images, so it needs network access.
+Requires Docker with Compose v2. The first start builds the images, so it needs network access. <img src="docs/images/stack-status.webp" alt="Terminal output of docker compose ps" width="100%">
 
 ```bash
 make up                  # foreground, Ctrl+C stops it
@@ -12,17 +19,15 @@ make up background=yes   # detached, returns when everything is healthy
 make down                # removes containers, volumes and built images
 ```
 
-What `make up` starts, in this order:
-
+Each step waits for the one before it. What `make up` starts, in this order:
 1. `db` - PostgreSQL 19.
 2. `migrate` - runs `prisma migrate deploy` once and exits.
 3. `app-1`, `app-2` - two copies of the API, started only after `migrate` finished successfully.
 4. `nginx` - round-robin in front of both, published on http://localhost:3000.
 
-Endpoints: `POST /graphql` (Apollo landing page on `GET /graphql`), `GET /health`. Every response carries `X-Served-By: app-1` or `app-2`.
+Endpoints: `POST /graphql` (Apollo landing page on `GET /graphql`), `GET /health`. Every response carries `X-Served-By: app-1` or `app-2`. <img src="docs/images/replicas.webp" alt="Hand-drawn two replicas behind one gate" width="100%">
 
 ## Tests
-
 ```bash
 make up background=yes
 npm ci
@@ -34,15 +39,13 @@ make down
 The end-to-end tests include a double-spend check. Two withdrawals, each for almost the whole balance, are sent at the same moment through nginx, so they reach both replicas. Exactly one succeeds and the balance stays non-negative. The tests create their own users and accounts in the database and delete them afterwards, so the seed data and the answers below stay untouched. `BASE_URL` points the tests at another address.
 
 ## The query from the task
-
 ```graphql
 query { user(name: "Alice") { name accounts { currency balance available transactions { amount createdAt } } monthlyStats { month income expense count } } }
 ```
 
-Answers from a fresh `make up` (the seed data is the only data):
+Answers from a fresh `make up` (the seed data is the only data): Amounts are strings, so a client can never see `0.30000000000000004`. `transactions` lists every row that touches the account, whatever its status. `monthlyStats` has one row per month and currency. Months are cut in UTC. Only `COMPLETED` rows count. A transfer between two accounts of the same user is not income or expense. Currencies are never added together. <img src="docs/images/sandbox-query.webp" alt="Apollo Sandbox query and response" width="100%">
 
 ### Alice
-
 ```json
 {"data":{"user":{"name":"Alice",
   "accounts":[
@@ -55,7 +58,6 @@ Answers from a fresh `make up` (the seed data is the only data):
 ```
 
 ### Bob
-
 ```json
 {"data":{"user":{"name":"Bob",
   "accounts":[
@@ -67,7 +69,6 @@ Answers from a fresh `make up` (the seed data is the only data):
 ```
 
 ### Charlie
-
 ```json
 {"data":{"user":{"name":"Charlie",
   "accounts":[
@@ -78,10 +79,7 @@ Answers from a fresh `make up` (the seed data is the only data):
 ```
 
 
-Amounts are strings, so a client can never see `0.30000000000000004`. `transactions` lists every row that touches the account, whatever its status. `monthlyStats` has one row per month and currency. Months are cut in UTC. Only `COMPLETED` rows count. A transfer between two accounts of the same user is not income or expense. Currencies are never added together.
-
 ## Mutations
-
 All three require `idempotencyKey` (1 to 128 characters) and return the created transaction. Repeating a request with the same key returns the same transaction and moves no money. The same key with different data fails with `IDEMPOTENCY_KEY_REUSED`.
 
 ```graphql
@@ -95,7 +93,7 @@ curl -s localhost:3000/graphql -H 'content-type: application/json' \
   -d '{"query":"mutation { deposit(accountId: 1001, amount: \"10.00\", idempotencyKey: \"demo-1\") { id amount } }"}'
 ```
 
-Amounts are decimal strings with at most two fraction digits and must be above zero. These are the error codes.
+Amounts are decimal strings with at most two fraction digits and must be above zero. These are the error codes. <img src="docs/images/sandbox-mutation.webp" alt="Apollo Sandbox transfer mutation" width="100%">
 
 | Error code | When |
 |---|---|
@@ -108,16 +106,15 @@ Amounts are decimal strings with at most two fraction digits and must be above z
 | `INSUFFICIENT_FUNDS` | the available amount (balance minus active holds) is smaller than the amount |
 
 ## SHA-256
-
 The task email asks for "SHA-256". GitHub cannot host SHA-256 git repositories. The template itself is stored in that format. So "Use this template" creates an empty repository. The files were copied into a regular one. Inside the service, SHA-256 is used where a wallet needs it. It is the fingerprint of a request (operation, accounts, amount) stored next to the idempotency key. A reused key with different data is detected by comparing fingerprints.
 
 ## Local development
-
+`npm run build` and `npm run lint` must pass without errors. Run them before every commit.
 ```bash
 cp .env.example .env     # DATABASE_URL for a Postgres on localhost
 npm ci
 npx prisma migrate deploy
 npm run start:dev
 ```
-
-`npm run build` and `npm run lint` must pass without errors.
+## Built with
+These are the tools behind the project. Each one is a small logo. <img src="https://skillicons.dev/icons?i=nestjs,ts,graphql,prisma,postgres,docker,nginx,vitest&perline=8" alt="Technology icons">
