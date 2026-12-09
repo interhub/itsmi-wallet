@@ -80,7 +80,7 @@ Answers from a fresh `make up` (the seed data is the only data): Amounts are str
 
 
 ## Mutations
-All three require `idempotencyKey` (1 to 128 characters) and return the created transaction. Repeating a request with the same key returns the same transaction and moves no money. The same key with different data fails with `IDEMPOTENCY_KEY_REUSED`.
+All three require `idempotencyKey` (1 to 128 characters) and return the created transaction. Repeating a request with the same key returns the same transaction and moves no money. The same key with different data fails with `IDEMPOTENCY_KEY_REUSED`. <img src="docs/images/vault.webp" alt="Hand-drawn safe with key and coins" width="100%">
 
 ```graphql
 mutation { deposit(accountId: 1001, amount: "100.30", idempotencyKey: "dep-1") { id amount status createdAt } }
