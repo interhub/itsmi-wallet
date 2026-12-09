@@ -2,13 +2,18 @@
 Backend for a wallet: NestJS + Prisma + GraphQL + PostgreSQL, two application replicas behind nginx. Money is stored as exact decimals, balances are never checked without a row lock, and every mutation is idempotent. Design answers are in [DECISIONS.md](DECISIONS.md). <img src="docs/images/cover.webp" alt="Hand-drawn wallet with coins" width="100%">
 
 ## About the candidate
-<img src="docs/images/stepan.jpg" alt="Stepan Turchenko" width="150"> **Stepan Turchenko.** Applying for a backend role.
-Backend developer (NestJS, PostgreSQL, Kubernetes) at IT Solutions Management International, project Charitable Foundation Milicenta. Six years of commercial development.
+<table><tr><td width="180" valign="top"><img src="docs/images/stepan.jpg" alt="Stepan Turchenko" width="160"></td><td valign="top">
 
+**Stepan Turchenko**<br>
+Candidate for Backend developer (NestJS, PostgreSQL, Kubernetes) at IT Solutions Management International, project Charitable Foundation Milicenta.
+
+- Six years of commercial development.
 - Main stack: TypeScript, Node.js, NestJS and SQL.
 - Payments through several providers, including Stripe and Adapty.
 - English C1, used daily at work.
 - [GitHub](https://github.com/interhub) · [LinkedIn](https://www.linkedin.com/in/stepanturchenko) · [Website](https://personal-info.ru)
+
+</td></tr></table>
 
 ## Run
 Requires Docker with Compose v2. The first start builds the images, so it needs network access. <img src="docs/images/stack-status.webp" alt="Terminal output of docker compose ps" width="100%">
