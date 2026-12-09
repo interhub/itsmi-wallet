@@ -1,6 +1,28 @@
+name: itsmi-wallet
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  environment: &app-env
+    DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
+  depends_on:
+    db:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 10
+    start_period: 15s
+    start_interval: 1s
+  restart: unless-stopped
+
 services:
   db:
-    image: postgres:19
+    image: postgres:19.0
     environment:
       POSTGRES_PASSWORD: postgres
     volumes:
@@ -11,22 +33,45 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
-    build: .
+  migrate:
+    build:
+      context: .
+      target: build
+    command: ["npx", "prisma", "migrate", "deploy"]
     environment:
       DATABASE_URL: postgresql://postgres:postgres@db:5432/postgres
     depends_on:
       db:
         condition: service_healthy
+    restart: "no"
+
+  app-1:
+    <<: *app
+    container_name: itsmi-wallet-app-1
+    hostname: app-1
+    environment:
+      <<: *app-env
+      APP_NAME: app-1
+
+  app-2:
+    <<: *app
+    container_name: itsmi-wallet-app-2
+    hostname: app-2
+    environment:
+      <<: *app-env
+      APP_NAME: app-2
 
   nginx:
-    image: nginx:alpine
+    image: nginx:1.29.3-alpine
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     ports:
       - "3000:80"
     depends_on:
-      - app
+      app-1:
+        condition: service_healthy
+      app-2:
+        condition: service_healthy
 
 volumes:
   db-data:

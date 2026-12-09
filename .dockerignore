@@ -1,0 +1,12 @@
+node_modules
+dist
+.git
+.claude
+.env
+*.log
+*.tsbuildinfo
+src/generated
+test
+docs
+coverage
+.DS_Store
