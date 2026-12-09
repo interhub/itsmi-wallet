@@ -27,19 +27,33 @@ model Account {
 }
 
 model Transaction {
-  id            Int               @id @default(autoincrement())
-  accountFromId Int?              @map("account_from")
-  accountToId   Int?              @map("account_to")
-  amount        Float
-  status        TransactionStatus
-  parentId      Int?              @map("parent_id")
-  createdAt     DateTime          @map("created_at") @db.Timestamptz(3)
-  accountFrom   Account?          @relation("from", fields: [accountFromId], references: [id])
-  accountTo     Account?          @relation("to", fields: [accountToId], references: [id])
-  parent        Transaction?      @relation("parent", fields: [parentId], references: [id])
-  children      Transaction[]     @relation("parent")
+  id              Int               @id @default(autoincrement())
+  accountFromId   Int?              @map("account_from")
+  accountToId     Int?              @map("account_to")
+  amount          Decimal           @db.Decimal(20, 4)
+  status          TransactionStatus
+  parentId        Int?              @map("parent_id")
+  createdAt       DateTime          @map("created_at") @db.Timestamptz(3)
+  accountFrom     Account?          @relation("from", fields: [accountFromId], references: [id])
+  accountTo       Account?          @relation("to", fields: [accountToId], references: [id])
+  parent          Transaction?      @relation("parent", fields: [parentId], references: [id])
+  children        Transaction[]     @relation("parent")
+  idempotencyKeys IdempotencyKey[]
 
+  @@index([accountFromId])
+  @@index([accountToId])
+  @@index([parentId])
   @@map("transactions")
+}
+
+model IdempotencyKey {
+  key           String      @id
+  requestHash   String      @map("request_hash") @db.Char(64)
+  transactionId Int         @map("transaction_id")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+
+  @@map("idempotency_keys")
 }
 
 enum TransactionStatus {
