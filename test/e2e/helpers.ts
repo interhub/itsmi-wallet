@@ -3,10 +3,6 @@ import { Decimal } from 'decimal.js';
 
 export const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3000';
 
-/** Accounts that the mutation tests are allowed to change. */
-export const ALICE_JR = { userName: 'Alice Jr', accountId: 1001 } as const;
-export const CHARLOTTE = { userName: 'Charlotte', accountId: 501 } as const;
-
 export interface GraphQLErrorBody {
   message: string;
   extensions?: { code?: string };

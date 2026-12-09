@@ -31,7 +31,7 @@ npm run test:unit   # unit tests only, no stack needed
 make down
 ```
 
-The end-to-end tests include a double-spend check. Two withdrawals, each for almost the whole balance, are sent at the same moment through nginx, so they reach both replicas. Exactly one succeeds and the balance stays non-negative. `BASE_URL` points the tests at another address.
+The end-to-end tests include a double-spend check. Two withdrawals, each for almost the whole balance, are sent at the same moment through nginx, so they reach both replicas. Exactly one succeeds and the balance stays non-negative. The tests create their own users and accounts in the database and delete them afterwards, so the seed data and the answers below stay untouched. `BASE_URL` points the tests at another address.
 
 ## The query from the task
 

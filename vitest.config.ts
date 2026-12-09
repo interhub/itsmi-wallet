@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import LastFileSequencer from './test/e2e/last-file-sequencer.js';
 
 export default defineConfig({
   test: {
@@ -9,6 +10,7 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 60000,
     fileParallelism: false,
+    sequence: { sequencer: LastFileSequencer },
     projects: [
       {
         extends: true,

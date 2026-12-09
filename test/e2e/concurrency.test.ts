@@ -1,7 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  ALICE_JR,
-  CHARLOTTE,
   dec,
   deposit,
   ensureAvailable,
@@ -12,6 +10,26 @@ import {
   withdraw,
   type GqlResult,
 } from './helpers.js';
+
+import {
+  createFixture,
+  removeFixture,
+  type AccountOwner,
+  type Fixture,
+} from './fixtures.js';
+
+let fixture: Fixture;
+let walletA: AccountOwner;
+let walletB: AccountOwner;
+beforeAll(async () => {
+  fixture = await createFixture('concurrency');
+  walletA = fixture.usdA;
+  walletB = fixture.usdB;
+});
+
+afterAll(async () => {
+  await removeFixture(fixture);
+});
 
 const ROUNDS = 5;
 const TRANSFERS_PER_DIRECTION = 20;
@@ -27,18 +45,18 @@ describe('concurrent spending of the same money', () => {
     const racingPairs: string[] = [];
 
     for (let round = 1; round <= ROUNDS; round += 1) {
-      const funded = await deposit(ALICE_JR.accountId, '100.00', newKey());
+      const funded = await deposit(walletA.accountId, '100.00', newKey());
       expect(funded.errors).toBeUndefined();
       if (funded.servedBy) {
         servedBy.add(funded.servedBy);
       }
 
-      const state = await readAccount(ALICE_JR);
+      const state = await readAccount(walletA);
       const amount = dec(state.available).minus('0.01').toFixed(2);
 
       const results = await Promise.all([
-        withdraw(ALICE_JR.accountId, amount, newKey()),
-        withdraw(ALICE_JR.accountId, amount, newKey()),
+        withdraw(walletA.accountId, amount, newKey()),
+        withdraw(walletA.accountId, amount, newKey()),
       ]);
 
       expect(outcomeCodes(results), `round ${round}`).toEqual([
@@ -52,7 +70,7 @@ describe('concurrent spending of the same money', () => {
       }
       racingPairs.push(results.map((result) => result.servedBy).join('+'));
 
-      const after = await readAccount(ALICE_JR);
+      const after = await readAccount(walletA);
       expect(after.available, `round ${round}`).toBe('0.01');
       expect(dec(after.available).greaterThanOrEqualTo(0)).toBe(true);
       expect(after.balance, `round ${round}`).toBe('0.01');
@@ -65,37 +83,37 @@ describe('concurrent spending of the same money', () => {
   });
 
   it('a withdrawal and a transfer racing for the same money: exactly one passes', async () => {
-    await ensureAvailable(ALICE_JR, '30.00');
-    const state = await readAccount(ALICE_JR);
+    await ensureAvailable(walletA, '30.00');
+    const state = await readAccount(walletA);
     const amount = dec(state.available).minus('0.01').toFixed(2);
-    const charlotteBefore = await readAccount(CHARLOTTE);
+    const charlotteBefore = await readAccount(walletB);
 
     const results = await Promise.all([
-      withdraw(ALICE_JR.accountId, amount),
-      transfer(ALICE_JR.accountId, CHARLOTTE.accountId, amount),
+      withdraw(walletA.accountId, amount),
+      transfer(walletA.accountId, walletB.accountId, amount),
     ]);
 
     expect(outcomeCodes(results)).toEqual(['INSUFFICIENT_FUNDS', 'OK']);
-    const after = await readAccount(ALICE_JR);
+    const after = await readAccount(walletA);
     expect(after.available).toBe('0.01');
-    const charlotteAfter = await readAccount(CHARLOTTE);
+    const charlotteAfter = await readAccount(walletB);
     const received = dec(charlotteAfter.balance).minus(charlotteBefore.balance);
     // results[1] is the transfer: the money arrives only if it won the race.
     expect(received.toFixed(2)).toBe(results[1].errors ? '0.00' : amount);
   });
 
   it('many parallel withdrawals: only as many pass as the money covers', async () => {
-    const state = await readAccount(ALICE_JR);
+    const state = await readAccount(walletA);
     if (dec(state.available).greaterThan(0)) {
       expect(
-        (await withdraw(ALICE_JR.accountId, state.available)).errors,
+        (await withdraw(walletA.accountId, state.available)).errors,
       ).toBeUndefined();
     }
-    expect((await deposit(ALICE_JR.accountId, '35.00')).errors).toBeUndefined();
-    expect((await readAccount(ALICE_JR)).available).toBe('35.00');
+    expect((await deposit(walletA.accountId, '35.00')).errors).toBeUndefined();
+    expect((await readAccount(walletA)).available).toBe('35.00');
 
     const results = await Promise.all(
-      Array.from({ length: 12 }, () => withdraw(ALICE_JR.accountId, '10.00')),
+      Array.from({ length: 12 }, () => withdraw(walletA.accountId, '10.00')),
     );
 
     const codes = outcomeCodes(results);
@@ -103,27 +121,25 @@ describe('concurrent spending of the same money', () => {
     expect(codes.filter((code) => code === 'INSUFFICIENT_FUNDS')).toHaveLength(
       9,
     );
-    expect((await readAccount(ALICE_JR)).available).toBe('5.00');
+    expect((await readAccount(walletA)).available).toBe('5.00');
   });
 });
 
 describe('concurrent transfers', () => {
   it(`${TRANSFERS_PER_DIRECTION} + ${TRANSFERS_PER_DIRECTION} opposite transfers: no errors, no deadlock, nothing lost`, async () => {
-    expect((await deposit(ALICE_JR.accountId, '50.00')).errors).toBeUndefined();
-    expect(
-      (await deposit(CHARLOTTE.accountId, '50.00')).errors,
-    ).toBeUndefined();
+    expect((await deposit(walletA.accountId, '50.00')).errors).toBeUndefined();
+    expect((await deposit(walletB.accountId, '50.00')).errors).toBeUndefined();
     const before = {
-      jr: await readAccount(ALICE_JR),
-      charlotte: await readAccount(CHARLOTTE),
+      jr: await readAccount(walletA),
+      charlotte: await readAccount(walletB),
     };
     const total = dec(before.jr.balance).plus(before.charlotte.balance);
 
     const forward = Array.from({ length: TRANSFERS_PER_DIRECTION }, () =>
-      transfer(ALICE_JR.accountId, CHARLOTTE.accountId, '1.00'),
+      transfer(walletA.accountId, walletB.accountId, '1.00'),
     );
     const backward = Array.from({ length: TRANSFERS_PER_DIRECTION }, () =>
-      transfer(CHARLOTTE.accountId, ALICE_JR.accountId, '1.00'),
+      transfer(walletB.accountId, walletA.accountId, '1.00'),
     );
     const results = await Promise.all([...forward, ...backward]);
 
@@ -134,8 +150,8 @@ describe('concurrent transfers', () => {
     expect(new Set(ids).size).toBe(TRANSFERS_PER_DIRECTION * 2);
 
     const after = {
-      jr: await readAccount(ALICE_JR),
-      charlotte: await readAccount(CHARLOTTE),
+      jr: await readAccount(walletA),
+      charlotte: await readAccount(walletB),
     };
     expect(dec(after.jr.balance).plus(after.charlotte.balance).toFixed(2)).toBe(
       total.toFixed(2),
@@ -145,15 +161,15 @@ describe('concurrent transfers', () => {
   });
 
   it('one-sided burst: 20 transfers of 1.00 move exactly 20.00 and the total is unchanged', async () => {
-    await ensureAvailable(ALICE_JR, '40.00');
+    await ensureAvailable(walletA, '40.00');
     const before = {
-      jr: await readAccount(ALICE_JR),
-      charlotte: await readAccount(CHARLOTTE),
+      jr: await readAccount(walletA),
+      charlotte: await readAccount(walletB),
     };
 
     const results = await Promise.all(
       Array.from({ length: TRANSFERS_PER_DIRECTION }, () =>
-        transfer(ALICE_JR.accountId, CHARLOTTE.accountId, '1.00'),
+        transfer(walletA.accountId, walletB.accountId, '1.00'),
       ),
     );
 
@@ -161,8 +177,8 @@ describe('concurrent transfers', () => {
       expect(result.errors).toBeUndefined();
     }
     const after = {
-      jr: await readAccount(ALICE_JR),
-      charlotte: await readAccount(CHARLOTTE),
+      jr: await readAccount(walletA),
+      charlotte: await readAccount(walletB),
     };
     expect(dec(before.jr.balance).minus(after.jr.balance).toFixed(2)).toBe(
       '20.00',
@@ -173,22 +189,22 @@ describe('concurrent transfers', () => {
   });
 
   it('double spend with transfers: two simultaneous transfers of (available - 0.01), exactly one passes', async () => {
-    await ensureAvailable(ALICE_JR, '50.00');
+    await ensureAvailable(walletA, '50.00');
     const before = {
-      jr: await readAccount(ALICE_JR),
-      charlotte: await readAccount(CHARLOTTE),
+      jr: await readAccount(walletA),
+      charlotte: await readAccount(walletB),
     };
     const amount = dec(before.jr.available).minus('0.01').toFixed(2);
 
     const results = await Promise.all([
-      transfer(ALICE_JR.accountId, CHARLOTTE.accountId, amount),
-      transfer(ALICE_JR.accountId, CHARLOTTE.accountId, amount),
+      transfer(walletA.accountId, walletB.accountId, amount),
+      transfer(walletA.accountId, walletB.accountId, amount),
     ]);
 
     expect(outcomeCodes(results)).toEqual(['INSUFFICIENT_FUNDS', 'OK']);
     const after = {
-      jr: await readAccount(ALICE_JR),
-      charlotte: await readAccount(CHARLOTTE),
+      jr: await readAccount(walletA),
+      charlotte: await readAccount(walletB),
     };
     expect(after.jr.available).toBe('0.01');
     expect(

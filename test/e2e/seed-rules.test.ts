@@ -7,12 +7,6 @@ import {
   type ExpectedStat,
 } from './reference-ledger.js';
 
-/**
- * Accounts 1001 (Alice Jr) and 501 (Charlotte) are changed by the mutation
- * tests, so their users are not compared with the seed.
- */
-const MUTATED_USERS = new Set(['Alice Jr', 'Charlotte']);
-
 interface StatView {
   month: string;
   currency: string;
@@ -51,9 +45,7 @@ const FULL_QUERY = `query($name: String!) {
 
 const seed = loadSeed();
 const reference = new ReferenceLedger(seed);
-const comparedUsers = seed.users.filter(
-  (user) => !MUTATED_USERS.has(user.name),
-);
+const comparedUsers = seed.users;
 const loaded = new Map<string, UserView>();
 
 async function loadUser(name: string): Promise<UserView> {
@@ -110,8 +102,8 @@ describe('seed parser sanity', () => {
 });
 
 describe('generic comparison with the independent reference calculator', () => {
-  it('compares 8 users (all except Alice Jr and Charlotte)', () => {
-    expect(comparedUsers).toHaveLength(8);
+  it('compares all 10 seed users', () => {
+    expect(comparedUsers).toHaveLength(10);
   });
 
   it.each(comparedUsers.map((user) => [user.name, user.id] as const))(
